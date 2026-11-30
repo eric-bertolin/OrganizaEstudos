@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organiza Estudos</title>
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilos.css">
+  <script type="module" src="js/principal.js"></script>
+</head>
+<body>
+  <svg class="simbolos" aria-hidden="true">
+    <symbol id="i-mais" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 20 20"><path d="M8 5l5 5-5 5"/></symbol>
+    <symbol id="i-opcoes" viewBox="0 0 20 20"><path d="M10 4.5v.01M10 10v.01M10 15.5v.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-pasta" viewBox="0 0 20 20"><path class="cheio" d="M2 5.5A1.5 1.5 0 013.5 4h4l2 2h7A1.5 1.5 0 0118 7.500v7a1.500 1.500 0 01-1.500 1.500h-13A1.500 1.500 0 012 14.500z"/></symbol>
+    <symbol id="i-arquivo" viewBox="0 0 20 20"><path d="M3.500 4h13v12h-13zM3.500 8h13M3.500 12h13M8 8v8"/></symbol>
+    <symbol id="i-editar" viewBox="0 0 20 20"><path d="M4 16l.8-3.500L13 4.300l2.700 2.700-8.200 8.200zM11.500 5.800l2.700 2.700"/></symbol>
+    <symbol id="i-excluir" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M5.500 6l.7 10h7.600l.7-10M8.500 9v4M11.500 9v4"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 20 20"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
+  </svg>
+
+  <aside class="lateral">
+    <header class="lateral-topo">
+      <h1>Organiza Estudos</h1>
+      <button id="nova-pasta" class="botao-icone destaque" type="button" title="Nova pasta" aria-label="Nova pasta">
+        <svg class="icone"><use href="#i-mais"/></svg>
+      </button>
+    </header>
+    <nav id="arvore" class="arvore" aria-label="Pastas e arquivos"></nav>
+    <footer class="lateral-rodape">
+      <button id="abrir-ajustes" class="botao-ajustes" type="button">
+        <svg class="icone"><use href="#i-ajustes"/></svg>
+        Ajustes
+      </button>
+    </footer>
+  </aside>
+
+  <main id="conteudo" class="conteudo"></main>
+
+  <div id="menu" class="menu" role="menu" hidden></div>
+  <div id="aviso" class="aviso" role="alert" hidden></div>
+
+  <dialog id="dialogo-pasta" aria-labelledby="titulo-pasta">
+    <form novalidate>
+      <h2 id="titulo-pasta" data-titulo></h2>
+      <label class="campo">
+        <span>Nome</span>
+        <input name="nome" type="text" maxlength="80" required autocomplete="off" autofocus>
+      </label>
+      <fieldset class="campo">
+        <legend>Cor</legend>
+        <div class="cores">
+          <div id="cores-prontas" class="cores-prontas"></div>
+          <label class="cor-livre">Outra cor <input name="cor" type="color"></label>
+        </div>
+      </fieldset>
+      <fieldset class="campo" data-gravacoes>
+        <legend>Essa pasta contém arquivos com gravações?</legend>
+        <div class="opcoes">
+          <label><input type="radio" name="temGravacoes" value="sim" required><span>Sim</span></label>
+          <label><input type="radio" name="temGravacoes" value="nao"><span>Não</span></label>
+        </div>
+        <p class="ajuda" data-ajuda></p>
+      </fieldset>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-cancelar>Cancelar</button>
+        <button type="submit" class="botao principal">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-arquivo" aria-labelledby="titulo-arquivo">
+    <form novalidate>
+      <h2 id="titulo-arquivo" data-titulo></h2>
+      <label class="campo">
+        <span>Nome</span>
+        <input name="nome" type="text" maxlength="80" required autocomplete="off" autofocus>
+      </label>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-cancelar>Cancelar</button>
+        <button type="submit" class="botao principal">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-fileira" class="largo" aria-labelledby="titulo-fileira">
+    <form novalidate>
+      <h2 id="titulo-fileira" data-titulo></h2>
+      <div class="lado-a-lado">
+        <label class="campo">
+          <span>Data</span>
+          <input name="data" type="date" min="1900-01-01" max="9999-12-31" required autofocus>
+        </label>
+        <label class="campo">
+          <span>Aula</span>
+          <input name="aula" type="number" min="1" max="999999" step="1" required>
+          <small class="ajuda" data-ajuda-aula></small>
+        </label>
+      </div>
+      <fieldset class="campo">
+        <legend>Presença</legend>
+        <div class="opcoes">
+          <label><input type="radio" name="presenca" value="presente" required><span>Presente</span></label>
+          <label><input type="radio" name="presenca" value="falta"><span>Falta</span></label>
+        </div>
+      </fieldset>
+      <label class="campo">
+        <span>Conteúdo abordado</span>
+        <textarea name="conteudo" rows="4"></textarea>
+      </label>
+      <fieldset class="campo" data-gravacao>
+        <legend>Gravação</legend>
+        <div class="opcoes">
+          <label><input type="radio" name="gravacao" value="S" required><span>Sim</span></label>
+          <label><input type="radio" name="gravacao" value="N"><span>Não</span></label>
+        </div>
+      </fieldset>
+      <label class="campo" data-link>
+        <span>Link da gravação (opcional)</span>
+        <input name="linkGravacao" type="text" inputmode="url" autocomplete="off" placeholder="https://">
+      </label>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-cancelar>Cancelar</button>
+        <button type="submit" class="botao principal">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-excluir" aria-labelledby="titulo-excluir">
+    <form novalidate>
+      <h2 id="titulo-excluir" data-titulo></h2>
+      <p data-mensagem></p>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-cancelar autofocus>Cancelar</button>
+        <button type="submit" class="botao perigo">Excluir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-ajustes" aria-labelledby="titulo-ajustes">
+    <form novalidate>
+      <h2 id="titulo-ajustes">Ajustes</h2>
+      <label class="ajuste">
+        <span><strong>Tema escuro</strong></span>
+        <input type="checkbox" role="switch" class="chave" name="temaEscuro">
+      </label>
+      <label class="ajuste">
+        <span>
+          <strong>Número da aula preenche sozinho</strong>
+          <small class="ajuda">Depois da aula 1 vem a aula 2, e assim por diante. Na primeira fileira de cada arquivo, você pode mudar o número inicial.</small>
+        </span>
+        <input type="checkbox" role="switch" class="chave" name="aulaAutomatica">
+      </label>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" data-cancelar>Fechar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

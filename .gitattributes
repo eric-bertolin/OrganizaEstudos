@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# O Windows exige este formato de linha em arquivos .bat
+*.bat text eol=crlf
+*.exe binary
+*.ico binary
