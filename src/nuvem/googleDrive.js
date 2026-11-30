@@ -207,6 +207,10 @@ function traduzirErro(status, corpo) {
   if (status === 429 || /rateLimitExceeded/i.test(motivo)) {
     return new ErroDoApp('limite', 'O limite de uso do Google Drive foi atingido. Vamos tentar de novo mais tarde.');
   }
+  if (motivo === 'accessNotConfigured') {
+    return new ErroDoApp('api-desativada',
+      'Falta ativar a Google Drive API no mesmo projeto do arquivo escolhido. Depois de ativar, espere alguns minutos e tente de novo.');
+  }
   if (status === 404) return new ErroDoApp('arquivo-ausente', 'Um arquivo da nuvem não foi encontrado. Vamos conferir de novo.');
   if (status >= 500) {
     return new ErroDoApp('servico-indisponivel', 'O Google Drive está indisponível no momento. Vamos tentar de novo mais tarde.');
@@ -214,7 +218,7 @@ function traduzirErro(status, corpo) {
   if (status === 403) {
     return new ErroDoApp('acesso-negado',
       'O Google Drive negou o acesso. Contas de escola ou empresa podem bloquear aplicativos. '
-      + 'Confira também se a API do Google Drive está ativada no projeto.');
+      + 'Confira também se a Google Drive API está ativa no projeto.');
   }
   return new ErroDoApp('erro-do-drive', `O Google Drive recusou a operação (código ${status}).`);
 }

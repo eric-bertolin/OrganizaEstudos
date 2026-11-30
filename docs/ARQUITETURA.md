@@ -1,4 +1,4 @@
-# Arquitetura do Organiza Estudos 2.0
+# Arquitetura do Organiza Estudos 2.1
 
 ## Visão geral
 
@@ -48,11 +48,12 @@ src/
 │   ├── aplicativo.js         Contas e separação dos dados
 │   └── importacao.js         Exportação e importação
 ├── nuvem/
+│   ├── clienteGoogle.js      Leitura do arquivo JSON do Google
 │   ├── loginGoogle.js        Login pelo navegador
 │   └── googleDrive.js        Acesso ao Drive
 └── icone.ico
 testes/                   Testes automáticos e um Google falso
-configuracao/             Exemplo da configuração do Google
+configuracao/             Configuração opcional do Google incluída no aplicativo
 electron-builder.yml      Geração do aplicativo (parte comum e Windows)
 gerar-windows.bat         Testa e gera o .exe
 macos/ e .github/         Arquivos usados só para o Mac (branch suporte-macos)
@@ -134,9 +135,10 @@ Para usar outro serviço, como o OneDrive, crie uma classe com os métodos `iden
 - **Login:** usa OAuth com PKCE e um retorno que só existe neste computador. A senha é digitada no navegador, e o aplicativo nunca a vê.
 - **Permissão `drive.file`:** dá acesso só aos arquivos que o aplicativo cria ou que o usuário escolhe abrir com ele, nunca ao Drive inteiro.
 - **Acesso ao Google:** fica criptografado pelo `safeStorage` do Electron, que usa a DPAPI no Windows e as Chaves no Mac. No Windows, o resultado fica em um arquivo, e **não no Gerenciador de Credenciais** citado no planejamento. Se a criptografia não estiver disponível, o login é recusado.
+- **Arquivo do Google:** é escolhido nos Ajustes e guardado com a mesma criptografia, em `credenciais/cliente.bin`. Cada autorização registra com qual identificação foi criada e não é usada com outra. Para trocar o arquivo, é preciso sair da conta. Os dados e as alterações pendentes são mantidos.
 - **Aplicativo pronto:** recursos do Electron que permitiriam executar outro código foram desligados. As opções de teste são ignoradas.
 
-O `client_secret` de um aplicativo para computador pode ser extraído do arquivo distribuído, então **não é realmente secreto**. A proteção está no PKCE, no login e na autorização do usuário. Mesmo assim, ele não deve ir para o Git.
+O `client_secret` é opcional. Se for incluído em um aplicativo para computador, pode ser extraído dele, então **não é realmente secreto**. A proteção está no PKCE, no login e na autorização do usuário. Mesmo assim, ele não deve ir para o Git.
 
 ## Como o trabalho foi feito
 
@@ -156,7 +158,7 @@ Os testes e a revisão encontraram quatro problemas, que foram corrigidos:
 
 ## O que foi testado
 
-**Testes automáticos (`npm test`): 76, todos aprovados no Windows**
+**Testes automáticos (`npm test`): 82, todos aprovados no Windows**
 
 | Área | Exemplos |
 |---|---|
@@ -165,18 +167,20 @@ Os testes e a revisão encontraram quatro problemas, que foram corrigidos:
 | Sorteio | 40 rodadas com 3 aparelhos e entregas embaralhadas e incompletas. Todos terminaram iguais, e nenhuma edição sumiu sem ser conhecida por quem excluiu o item |
 | Quedas | Conexão interrompida em várias etapas, antes e depois da resposta do Drive, inclusive durante a compactação. Programa encerrado antes de registrar o envio |
 | Drive | Cheio, limite de uso, indisponível, acesso negado ou cancelado, arquivos apagados, cortados, editados ou de versão mais nova |
-| Contas | Login cancelado, permissão desmarcada, troca de conta (inclusive durante a sincronização), acesso de outra conta, saída e remoção dos dados |
+| Contas | Arquivo do Google inválido, com ou sem segredo e trocado, login cancelado, permissão desmarcada, troca de conta (inclusive durante a sincronização), acesso de outra conta, saída e remoção dos dados |
 | Interface | Preservação de campos e aviso de edição simultânea |
 
 Para saber se os testes percebem falhas, quatro proteções foram desligadas uma por vez em uma cópia: edição ignorada por uma exclusão, reconhecimento do envio, arquivos que faltam e conta errada. **As quatro falhas foram percebidas.**
 
 **Teste no Electron de verdade: 27 verificações, todas aprovadas.** Duas cópias em desenvolvimento usaram o Google falso. Foram testados isolamento, formulários, restauração, login, queda de internet, conflitos, exclusões, segunda abertura, envio ao fechar e reabertura. O teste foi feito com um script temporário, que **não está no projeto**.
 
-**Teste do `.exe` pronto:** primeiro uso, opção Sair, começar vazio, encerramento e migração da versão 1 com dados fictícios. Conteúdo empacotado e travas de segurança também foram conferidos.
+**Teste do login na versão 2.1: 12 verificações, todas aprovadas**, em desenvolvimento e com o Google falso. Incluiu a janela do Windows para escolher o arquivo, um arquivo do tipo errado, a criptografia, a Google Drive API desativada, o login e a reabertura. O script também foi temporário.
+
+**Teste do `.exe` pronto da versão 2.0:** primeiro uso, opção Sair, começar vazio, encerramento e migração da versão 1 com dados fictícios. Conteúdo empacotado e travas de segurança também foram conferidos.
 
 ### O que ainda não foi testado
 
-- **Google real:** login, permissões, limites, regras e o comportamento real da lista de arquivos.
+- **Google real:** modo Pessoal com `drive.file`, login, permissões, limites, regras e o comportamento real da lista de arquivos.
 - **Mac real:** as configurações e o formato do workflow são válidos, mas o aplicativo **ainda não foi gerado nem aberto em um Mac**.
 - **Falta de energia de verdade:** as falhas foram simuladas. Nenhum programa consegue proteger totalmente contra um disco com defeito.
 - **Outros computadores:** Windows em outros PCs, Windows ARM, proxies e contas de escola ou empresa.

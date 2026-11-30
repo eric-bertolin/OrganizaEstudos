@@ -5,7 +5,7 @@ import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { PERMISSAO } from '../../src/nuvem/loginGoogle.js';
 
-export const CLIENTE = { client_id: 'cliente-de-teste', client_secret: 'segredo-de-teste' };
+export const CLIENTE = { client_id: 'teste.apps.googleusercontent.com', client_secret: 'segredo-de-teste' };
 
 async function lerCorpo(pedido) {
   let texto = '';
@@ -15,6 +15,7 @@ async function lerCorpo(pedido) {
 
 export async function iniciarGoogleFalso({ itensPorPagina = 3 } = {}) {
   const google = {
+    cliente: CLIENTE, // sem client_secret, aceita só pedidos que também não o enviam
     contas: { a: { permissionId: 'id-a', emailAddress: 'a@exemplo.com' }, b: { permissionId: 'id-b', emailAddress: 'b@exemplo.com' } },
     contaDoLogin: 'a',
     permissaoConcedida: PERMISSAO,
@@ -70,7 +71,7 @@ export async function iniciarGoogleFalso({ itensPorPagina = 3 } = {}) {
 
     if (caminho === '/token') {
       const dados = Object.fromEntries(new URLSearchParams(corpo));
-      if (dados.client_id !== CLIENTE.client_id || dados.client_secret !== CLIENTE.client_secret) {
+      if (dados.client_id !== google.cliente.client_id || dados.client_secret !== google.cliente.client_secret) {
         concluir(401, { error: 'invalid_client' });
         return;
       }

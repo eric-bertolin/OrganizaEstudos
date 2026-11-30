@@ -6,7 +6,49 @@ import { botao, criar, descreverResumo, formatarData, mostrarAviso, mostrarSuces
 
 const botaoDeSituacao = document.getElementById('situacao');
 
-// ---------- Conectar e sair ----------
+// ---------- Configurar, conectar e sair ----------
+
+const LINK_DO_CADASTRO = 'https://console.cloud.google.com/auth/overview/personal';
+const LINK_DA_API = 'https://console.cloud.google.com/apis/library/drive.googleapis.com';
+
+const link = (textContent, href) => criar('a', { textContent, href, target: '_blank', rel: 'noopener noreferrer' });
+
+function configurarLogin() {
+  abrirPainel({
+    titulo: 'Configurar o login com Google',
+    largo: true,
+    corpo: [
+      criar('p', {
+        className: 'ajuda',
+        textContent: 'Você só precisa fazer o cadastro uma vez, com a mesma conta do Google Drive que vai usar. '
+          + 'Ele serve só para o Google identificar o aplicativo. Nos outros computadores, escolha o mesmo arquivo.',
+      }),
+      criar('ol', { className: 'passos' },
+        criar('li', {}, 'Abra o ', link('cadastro no modo Pessoal', LINK_DO_CADASTRO),
+          ' e crie ou escolha um projeto do modo Pessoal.'),
+        criar('li', {}, 'Em "Application type" (tipo de aplicativo), escolha "Desktop app" (app para computador).'),
+        criar('li', {}, 'Leia os termos. Se concordar, continue e clique em "Download JSON" antes de fechar a janela.'),
+        criar('li', {}, 'Abra a ', link('Google Drive API', LINK_DA_API),
+          ', confira se o mesmo projeto está selecionado e ative-a.'),
+        criar('li', {}, 'Clique abaixo e escolha o arquivo baixado.')),
+      criar('p', {
+        className: 'ajuda',
+        textContent: 'O aplicativo guarda uma cópia criptografada. Guarde o arquivo original em um lugar seguro '
+          + 'para usar no outro computador e não o envie para ninguém.',
+      }),
+    ],
+    fechar: 'Cancelar',
+    botoes: [{
+      texto: 'Escolher arquivo JSON',
+      classe: 'principal',
+      acao: async () => {
+        if (!await chamar('configurarLogin')) return false;
+        mostrarSucesso('Arquivo do Google aceito. Agora você já pode entrar.');
+        return true;
+      },
+    }],
+  });
+}
 
 function confirmarConexao(resposta) {
   const { email, nuvem, local, contaAtual, jaExiste } = resposta;
@@ -290,7 +332,9 @@ export function desenharConta(area, estado, tentar) {
   const botoes = [];
   const botaoConectar = (nome) => {
     if (loginConfigurado) botoes.push(botao(nome, () => tentar(conectar)));
-    else texto('O login com Google ainda não foi configurado nesta versão do aplicativo.');
+    else botoes.push(botao('Configurar login com Google', configurarLogin));
+    // Com a conta conectada, é preciso sair antes de trocar o arquivo.
+    if (loginConfigurado && !conta?.conectada) botoes.push(botao('Trocar arquivo do Google', configurarLogin));
   };
 
   if (!conta) {

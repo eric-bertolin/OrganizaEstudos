@@ -7,7 +7,7 @@ const OPERACOES = new Set([
   'ler', 'salvar', 'estado', 'abrirPasta',
   'listarBackups', 'criarBackup', 'restaurarBackup',
   'exportar', 'escolherImportacao', 'confirmarImportacao',
-  'conectar', 'cancelarConexao', 'confirmarConexao', 'sair', 'usarLocal',
+  'configurarLogin', 'conectar', 'cancelarConexao', 'confirmarConexao', 'sair', 'usarLocal',
   'sincronizar', 'resolverConflito', 'limparAvisos',
 ]);
 

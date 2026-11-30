@@ -12,7 +12,7 @@ Aplicativo para organizar estudos em pastas e tabelas de aulas. Funciona sem int
 
 ## Como usar no Windows
 
-1. Copie o `OrganizaEstudos-2.0.0-windows.exe` para uma pasta do computador.
+1. Copie o `OrganizaEstudos-2.1.0-windows.exe` para uma pasta do computador.
 2. Dê **dois cliques** nele. Não precisa instalar nada. A abertura pode levar alguns segundos.
 3. Na primeira vez, escolha se quer usar dados da versão 1, escolher um arquivo ou começar vazio.
 
@@ -51,11 +51,12 @@ Tudo fica em **Ajustes > Seus dados**.
 
 ## Sincronização com Google Drive (opcional)
 
-O login só aparece se quem gerou o aplicativo tiver configurado o Google ([instruções](docs/GOOGLE.md)).
+Os dados vão direto para o seu Google Drive, sem servidor próprio. Na primeira vez, é preciso fazer um cadastro no Google, no modo Pessoal ([passo a passo](docs/GOOGLE.md#1-uso-próprio-modo-pessoal-recomendado)).
 
-1. Em **Ajustes**, clique em **Entrar com Google** e continue no navegador.
-2. Confira o resumo. **Nada é enviado antes da sua confirmação.**
-3. No outro aparelho, entre com a mesma conta.
+1. Em **Ajustes**, clique em **Configurar login com Google** e siga os passos para escolher o arquivo JSON. Se o botão **Entrar com Google** já aparecer, pule esta etapa.
+2. Clique em **Entrar com Google** e continue no navegador.
+3. Confira o resumo. **Nada é enviado antes da sua confirmação.**
+4. No outro aparelho, escolha o mesmo arquivo e entre com a mesma conta.
 
 O aplicativo sincroniza ao abrir, alguns segundos depois de salvar, a cada 2 minutos e quando você volta à janela. Ao fechar, espera até 4 segundos para enviar o que falta. O que não for enviado continua salvo e fica para a próxima abertura.
 

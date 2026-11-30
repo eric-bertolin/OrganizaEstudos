@@ -77,7 +77,7 @@ git status --short
 git commit -m "Adiciona geracao do aplicativo para macOS"
 ```
 
-Ao enviar esta branch, o GitHub **começa a testar e gerar o aplicativo para Mac**. Confira antes os limites e custos do GitHub Actions, principalmente se o repositório for privado. Se quiser incluir o login com Google, crie antes o segredo `GOOGLE_JSON` ([instruções](GOOGLE.md#no-github-actions-mac)).
+Ao enviar esta branch, o GitHub **começa a testar e gerar o aplicativo para Mac**. Confira antes os limites e custos do GitHub Actions, principalmente se o repositório for privado. Para uso próprio, não é preciso configurar o Google no GitHub: escolha o arquivo JSON nos Ajustes do aplicativo no Mac.
 
 ```powershell
 git push -u origin suporte-macos

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { Aplicativo } from '../src/nucleo/aplicativo.js';
+import { interpretarCliente } from '../src/nuvem/clienteGoogle.js';
 import { entrarComGoogle } from '../src/nuvem/loginGoogle.js';
 import { GoogleDrive } from '../src/nuvem/googleDrive.js';
 import { arquivo, banco, editar, fileira, item, pasta, pastaTemporaria } from './apoio/ambiente.js';
@@ -32,18 +33,21 @@ function criarCofre(computador) {
   };
 }
 
-function criarAplicativo(t, google, nome, { base = pastaTemporaria(t), conteudo = banco() } = {}) {
+function criarAplicativo(t, google, nome, {
+  base = pastaTemporaria(t), conteudo = banco(), clienteEmbutido = CLIENTE,
+} = {}) {
   const aplicativo = new Aplicativo({
     base: path.join(base, 'app'),
     pastaDeBackups: path.join(base, 'backups'),
     aparelho: nome,
     cofre: criarCofre(nome),
     esperar: semEspera,
-    entrar: ({ sinal }) => entrarComGoogle({
-      cliente: CLIENTE, enderecos: google.enderecos, sinal, abrirNavegador: (url) => fetch(url).then(() => {}),
+    clienteEmbutido,
+    entrar: ({ cliente, sinal }) => entrarComGoogle({
+      cliente, enderecos: google.enderecos, sinal, abrirNavegador: (url) => fetch(url).then(() => {}),
     }),
-    criarNuvem: ({ credenciais, sinal }) => new GoogleDrive({
-      credenciais, cliente: CLIENTE, enderecos: google.enderecos, sinal, esperar: semEspera,
+    criarNuvem: ({ cliente, credenciais, sinal }) => new GoogleDrive({
+      credenciais, cliente, enderecos: google.enderecos, sinal, esperar: semEspera,
     }),
   });
   aplicativo.pastaDoTeste = base;
@@ -102,6 +106,84 @@ test('o login usa PKCE, só a permissão limitada e um retorno local', async (t)
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.match(url.searchParams.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+\/$/);
   assert.ok(!url.href.includes(CLIENTE.client_secret));
+});
+
+const arquivoDoGoogle = (cliente) => JSON.stringify({ installed: { ...cliente, project_id: 'x' } });
+
+test('o arquivo do Google é conferido, e os erros não mostram o conteúdo', () => {
+  assert.deepEqual(interpretarCliente(arquivoDoGoogle(CLIENTE)), CLIENTE);
+  const semSegredo = { client_id: CLIENTE.client_id };
+  assert.deepEqual(interpretarCliente(arquivoDoGoogle(semSegredo)), semSegredo);
+
+  const invalidos = [
+    'não é json segredo-de-teste',
+    'null',
+    '{}',
+    JSON.stringify({ web: CLIENTE }),
+    arquivoDoGoogle({ ...CLIENTE, client_id: 'COLE_AQUI.apps.googleusercontent.com' }),
+    arquivoDoGoogle({ ...CLIENTE, client_id: 'outro.exemplo.com' }),
+    arquivoDoGoogle({ ...CLIENTE, client_secret: 5 }),
+  ];
+  for (const texto of invalidos) {
+    assert.throws(() => interpretarCliente(texto), (erro) => (
+      erro.codigo === 'arquivo-do-google' && !erro.message.includes(CLIENTE.client_secret)
+    ), texto);
+  }
+});
+
+for (const cliente of [CLIENTE, { client_id: CLIENTE.client_id }]) {
+  const tipo = cliente.client_secret ? 'com' : 'sem';
+  test(`escolher o arquivo ${tipo} segredo permite entrar, e ele fica guardado com criptografia`, async (t) => {
+    const google = await criarGoogle(t);
+    google.cliente = cliente;
+    const aplicativo = criarAplicativo(t, google, 'Windows', { conteudo: inicial(), clienteEmbutido: null });
+    assert.equal(aplicativo.estado().loginConfigurado, false);
+    await assert.rejects(aplicativo.conectar(), { codigo: 'nao-configurado' });
+
+    aplicativo.configurarLogin(arquivoDoGoogle(cliente));
+    await conectar(aplicativo);
+    assert.equal(situacao(aplicativo), 'ok');
+    const guardado = fs.readFileSync(path.join(aplicativo.base, 'credenciais', 'cliente.bin'), 'utf8');
+    assert.ok(!guardado.includes(cliente.client_id));
+
+    const reaberto = criarAplicativo(t, google, 'Windows', { base: aplicativo.pastaDoTeste, clienteEmbutido: null });
+    assert.equal(reaberto.conectado, true);
+    await reaberto.sincronizar();
+    assert.equal(situacao(reaberto), 'ok');
+  });
+}
+
+test('trocar o arquivo do Google exige sair, pede novo login e mantém os dados e as pendências', async (t) => {
+  const google = await criarGoogle(t);
+  const aplicativo = criarAplicativo(t, google, 'Windows', { conteudo: inicial() });
+  await conectar(aplicativo);
+  renomear(aplicativo, 'p', 'Pendente');
+  const outro = { client_id: 'outro.apps.googleusercontent.com', client_secret: 'outro-segredo' };
+  assert.throws(() => aplicativo.configurarLogin(arquivoDoGoogle(outro)), { codigo: 'conectado' });
+
+  // Um arquivo inválido não substitui o que já funciona.
+  aplicativo.sair();
+  assert.throws(() => aplicativo.configurarLogin('{}'), { codigo: 'arquivo-do-google' });
+  assert.equal(aplicativo.estado().loginConfigurado, true);
+
+  aplicativo.configurarLogin(arquivoDoGoogle(outro));
+  assert.equal(aplicativo.conectado, false);
+  assert.equal(aplicativo.estado().conta.pendentes, 1);
+  google.cliente = outro;
+  await conectar(aplicativo);
+  assert.equal(situacao(aplicativo), 'ok');
+  assert.equal(aplicativo.estado().conta.pendentes, 0);
+  assert.equal(item(aplicativo.repositorio, 'p').nome, 'Pendente');
+});
+
+test('uma autorização feita com outra identificação não é usada', async (t) => {
+  const google = await criarGoogle(t);
+  const aplicativo = criarAplicativo(t, google, 'Windows', { conteudo: inicial() });
+  await conectar(aplicativo);
+  const outro = { client_id: 'outro.apps.googleusercontent.com' };
+  const reaberto = criarAplicativo(t, google, 'Windows', { base: aplicativo.pastaDoTeste, clienteEmbutido: outro });
+  assert.equal(reaberto.conectado, false);
+  assert.equal(reaberto.repositorio.conteudo.itens.length, 2);
 });
 
 test('login sem a permissão do Drive marcada ou cancelado não muda nada', async (t) => {
@@ -317,6 +399,7 @@ const falhasDoDrive = [
   [{ status: 429 }, 'limite'],
   [{ status: 503 }, 'servico-indisponivel'],
   [{ status: 403, motivo: 'domainPolicy' }, 'acesso-negado'],
+  [{ status: 403, motivo: 'accessNotConfigured' }, 'api-desativada'],
 ];
 for (const [falha, codigo] of falhasDoDrive) {
   test(`erro ${falha.status} ${falha.motivo ?? ''} do Drive vira "${codigo}" e mantém as alterações na fila`, async (t) => {
