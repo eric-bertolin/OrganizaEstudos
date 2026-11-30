@@ -1,0 +1,28 @@
+# Geração do aplicativo. Esta parte é comum; a do Mac fica em macos/.
+appId: com.organizaestudos.app
+productName: Organiza Estudos
+directories:
+  output: distribuicao
+files:
+  - src/**
+  - package.json
+  - configuracao/google.json
+asar: true
+
+# Desliga recursos do Electron que permitiriam executar outro código com este aplicativo.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+win:
+  icon: src/icone.ico
+  target:
+    - target: portable
+      arch: [x64]
+portable:
+  # Um único arquivo, sem instalação: basta dar dois cliques.
+  artifactName: OrganizaEstudos-${version}-windows.${ext}

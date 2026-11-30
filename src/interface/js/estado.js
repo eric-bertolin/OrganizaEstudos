@@ -6,6 +6,9 @@
 //   fileira: { id, data, aula, presenca, conteudo, gravacao, linkGravacao }
 //
 // temGravacoes: true (sim), false (não) ou null (criada dentro de uma pasta "não").
+//
+// Os dados podem mudar a qualquer momento por causa da sincronização. Por
+// isso, nada aqui presume que eles ainda sejam iguais aos que estão na tela.
 
 import { ErroDeConflito, gravarDados, lerDados } from './api.js';
 
@@ -42,8 +45,8 @@ export function recarregar() {
 /**
  * Única forma de alterar os dados. A mudança é feita em uma cópia, que só
  * substitui a original depois de gravada no disco: a tela nunca mostra algo
- * que não foi salvo. Se outra janela gravou antes, a mudança é refeita por
- * cima dos dados mais novos.
+ * que não foi salvo. Se os dados mudaram nesse meio-tempo, a mudança é
+ * refeita por cima dos mais novos.
  */
 export async function alterar(mudanca) {
   pendentes++;
@@ -80,8 +83,36 @@ export function buscarItem(id, base = dados) {
 /** Como buscarItem, mas falha com uma mensagem clara se o item foi excluído. */
 export function exigirItem(id, base) {
   const item = buscarItem(id, base);
-  if (!item) throw new Error('Este item não existe mais. Ele pode ter sido excluído em outra janela.');
+  if (!item) throw new Error('Este item não existe mais. Ele pode ter sido excluído em outro aparelho.');
   return item;
+}
+
+/** O item mudou em outro lugar enquanto era editado aqui. */
+export class ErroDeEdicao extends Error {
+  constructor(atual) {
+    super('Este item mudou em outro aparelho enquanto você editava. Clique em Salvar de novo para usar '
+      + 'o que você digitou, ou em Cancelar para ficar com a versão nova.');
+    this.atual = JSON.stringify(atual);
+  }
+}
+
+// Gravação e link dependem um do outro, então contam como um campo só.
+const CAMPOS_JUNTOS = ['gravacao', 'linkGravacao'];
+
+/**
+ * Grava só os campos que o usuário mudou, para não desfazer o que veio de
+ * outro aparelho. Se um mesmo campo mudou nos dois, lança ErroDeEdicao.
+ * "aceito" é a versão (erro.atual) que o usuário já decidiu substituir.
+ */
+export function aplicarEdicao(atual, original, valores, aceito = null) {
+  const campos = new Set(Object.keys(valores).filter((campo) => valores[campo] !== original[campo]));
+  if (CAMPOS_JUNTOS.some((campo) => campos.has(campo))) CAMPOS_JUNTOS.forEach((campo) => campos.add(campo));
+
+  const conflito = [...campos].some((campo) => (
+    atual[campo] !== original[campo] && atual[campo] !== valores[campo]
+  ));
+  if (conflito && JSON.stringify(atual) !== aceito) throw new ErroDeEdicao(atual);
+  for (const campo of campos) atual[campo] = valores[campo];
 }
 
 /** Conteúdo de uma pasta (ou da raiz, com null): primeiro pastas, depois arquivos. */

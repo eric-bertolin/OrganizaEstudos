@@ -1,11 +1,16 @@
 // Ponto de partida da interface: liga os dados às partes da tela.
 
-import { acompanharJanela } from './api.js';
+import { aoMudarNoPrograma, chamar } from './api.js';
 import { desenharArvore } from './arvore.js';
+import { desenharConta, desenharSituacao } from './conta.js';
+import { desenharDados } from './dados.js';
 import { dialogoAjustes, dialogoPasta } from './dialogos.js';
 import { aoMudar, buscarItem, estaSalvando, obterDados, recarregar } from './estado.js';
+import { mostrarErro, temTextoNaoSalvo } from './formulario.js';
 import { desenharConteudo } from './tabela.js';
 import { mostrarAviso } from './util.js';
+
+const ajustes = document.getElementById('dialogo-ajustes');
 
 let selecionadoId = null;
 
@@ -22,24 +27,36 @@ function desenhar() {
   desenharConteudo(arquivo);
 }
 
-aoMudar(desenhar);
-acompanharJanela();
+/** Executa uma ação dos Ajustes e mostra nele o erro, se houver. */
+async function tentar(acao) {
+  mostrarErro(ajustes, '');
+  try {
+    await acao();
+  } catch (erro) {
+    mostrarErro(ajustes, erro.message);
+  }
+}
 
-// Pede confirmação se a janela for fechada no meio de uma gravação.
+async function atualizarEstado() {
+  const estado = await chamar('estado');
+  desenharDados(document.getElementById('ajustes-dados'), estado, tentar);
+  desenharConta(document.getElementById('ajustes-conta'), estado, tentar);
+  desenharSituacao(estado, dialogoAjustes);
+}
+
+const atualizarTudo = () => Promise.all([recarregar(), atualizarEstado()])
+  .catch((erro) => mostrarAviso(erro.message));
+
+aoMudar(desenhar);
+
+// Pede confirmação se a janela for fechada com algo não salvo.
 addEventListener('beforeunload', (evento) => {
-  if (estaSalvando()) evento.preventDefault();
+  if (estaSalvando() || temTextoNaoSalvo()) evento.preventDefault();
 });
 
-try {
-  await recarregar();
+await atualizarTudo();
+if (obterDados()) {
   document.getElementById('nova-pasta').onclick = () => dialogoPasta({});
   document.getElementById('abrir-ajustes').onclick = dialogoAjustes;
-
-  // Ao voltar para esta janela, mostra o que foi alterado em outra.
-  addEventListener('focus', () => {
-    if (document.querySelector('dialog[open]')) return;
-    recarregar().catch((erro) => mostrarAviso(erro.message));
-  });
-} catch (erro) {
-  mostrarAviso(erro.message);
+  aoMudarNoPrograma(atualizarTudo);
 }

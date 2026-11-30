@@ -35,6 +35,16 @@ export function botaoIcone(nomeIcone, descricao, aoClicar) {
   }, icone(nomeIcone));
 }
 
+export function botao(textContent, onclick, classe = '') {
+  return criar('button', { type: 'button', className: `botao ${classe}`, textContent, onclick });
+}
+
+/** { pastas: 1, arquivos: 2, fileiras: 0 } → "1 pasta, 2 arquivos e 0 fileiras" */
+export function descreverResumo({ pastas, arquivos, fileiras }) {
+  const contar = (quantidade, palavra) => `${quantidade} ${palavra}${quantidade === 1 ? '' : 's'}`;
+  return `${contar(pastas, 'pasta')}, ${contar(arquivos, 'arquivo')} e ${contar(fileiras, 'fileira')}`;
+}
+
 /** "2026-03-09" → "09/03/2026" */
 export function formatarData(data) {
   return (data || '').split('-').reverse().join('/');
@@ -54,10 +64,16 @@ export function normalizarLink(texto) {
 
 let temporizador;
 
-export function mostrarAviso(mensagem) {
+function mostrarMensagem(mensagem, classe) {
   const aviso = document.getElementById('aviso');
   aviso.textContent = mensagem;
-  aviso.hidden = false;
+  aviso.className = `aviso ${classe}`;
+  // Abrir de novo o coloca por cima de qualquer diálogo.
+  aviso.hidePopover();
+  aviso.showPopover();
   clearTimeout(temporizador);
-  temporizador = setTimeout(() => { aviso.hidden = true; }, 8000);
+  temporizador = setTimeout(() => aviso.hidePopover(), 8000);
 }
+
+export const mostrarAviso = (mensagem) => mostrarMensagem(mensagem, '');
+export const mostrarSucesso = (mensagem) => mostrarMensagem(mensagem, 'sucesso');

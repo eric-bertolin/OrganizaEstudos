@@ -1,2 +1,9 @@
 # Dados pessoais de quem usa o aplicativo
 /dados/
+
+# Baixado ou gerado pelas ferramentas
+/node_modules/
+/distribuicao/
+
+# Identificação do aplicativo no Google (cada um cria a sua)
+/configuracao/google.json

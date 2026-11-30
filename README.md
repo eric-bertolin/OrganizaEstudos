@@ -1,145 +1,102 @@
 # Organiza Estudos
 
-Aplicativo simples para organizar estudos em pastas e tabelas de aulas. Roda no Windows sem instalar nada e funciona sem internet.
+Aplicativo para organizar estudos em pastas e tabelas de aulas. Funciona sem internet e pode sincronizar Windows e Mac pelo Google Drive, se o usuário quiser.
 
-## Como usar
+| Documento | Conteúdo |
+|---|---|
+| Este README | Como usar e gerar o aplicativo |
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Como tudo funciona, decisões, testes e limites |
+| [docs/GOOGLE.md](docs/GOOGLE.md) | Como ativar o login com Google e testá-lo com segurança |
+| [docs/BRANCH-MAC.md](docs/BRANCH-MAC.md) | Como colocar a versão de Mac em outra branch |
+| `macos/TUTORIAL.md` (branch `suporte-macos`) | Como gerar, testar e assinar a versão de Mac |
 
-1. Copie o `OrganizaEstudos.exe` para uma pasta do computador, como **Documentos\Organiza Estudos**. Se ele veio em um ZIP, clique com o botão direito no arquivo e escolha **Extrair tudo** antes de abrir.
-2. Dê **dois cliques** em `OrganizaEstudos.exe`.
-3. Para sair, feche a janela. O programa se encerra sozinho alguns segundos depois.
+## Como usar no Windows
 
-**Requisitos:** Windows 10 ou 11 com o .NET Framework 4, que já vem com o sistema. O aplicativo abre em uma janela própria do Edge ou do Chrome. Se nenhum dos dois estiver instalado, abre uma aba no navegador padrão.
+1. Copie o `OrganizaEstudos-2.0.0-windows.exe` para uma pasta do computador.
+2. Dê **dois cliques** nele. Não precisa instalar nada. A abertura pode levar alguns segundos.
+3. Na primeira vez, escolha se quer usar dados da versão 1, escolher um arquivo ou começar vazio.
 
-### Se o Windows mostrar um aviso
+O aplicativo gerado é para Windows 64 bits. Como ele não tem assinatura digital, o Windows pode mostrar **"O Windows protegeu o computador"**. Se você confia em quem enviou o arquivo, clique em **Mais informações** e depois em **Executar assim mesmo**. Alguns computadores podem bloqueá-lo sem dar essa opção. Não desative a proteção do Windows.
 
-O executável não tem assinatura digital, que é paga. Por isso, em um arquivo baixado da internet, o Windows pode mostrar **"O Windows protegeu o computador"**. Se você confia em quem enviou o arquivo, clique em **Mais informações** e depois em **Executar assim mesmo**.
+### Se você usava a versão 1
 
-Computadores da escola ou da empresa, ou com o **Controle de Aplicativo Inteligente** ativado, podem bloquear o programa sem oferecer essa opção. Nesse caso, fale com o responsável pelo computador. Não desative a proteção do Windows para usar o aplicativo.
-
-## O que o aplicativo faz
-
-- **Pastas:** têm nome e cor e podem conter subpastas e arquivos. O **+** do topo cria uma pasta. O **+** ao lado de uma pasta cria uma subpasta ou um arquivo dentro dela. O botão **⋮** permite editar ou excluir.
-- **Arquivos:** cada um é uma tabela que começa vazia. Use **Adicionar fileira** para preencher as informações. Depois, cada fileira pode ser editada ou excluída.
-- **Gravações:** ao criar uma pasta, você responde se ela contém arquivos com gravações.
-  - Com **Não**, as colunas e os campos de gravação somem dos arquivos da pasta e de todas as subpastas. As subpastas não podem mudar essa escolha.
-  - A resposta pode ser alterada em **⋮ > Editar**. Links já salvos ficam guardados e voltam a aparecer se você escolher **Sim**.
-- **Ajustes** (canto inferior esquerdo):
-  - **Tema escuro**
-  - **Número da aula preenche sozinho:** usa o maior número de aula da tabela mais 1. Na primeira fileira, o número começa em 1 e pode ser mudado. Excluir uma fileira não altera o número das outras.
-
-### Colunas
-
-| Coluna | Tipo | Regra |
-|---|---|---|
-| Data | data | obrigatória |
-| Aula | número inteiro | obrigatória, de 1 a 999999 |
-| Presença | Presente ou Falta | obrigatória |
-| Conteúdo abordado | texto | opcional |
-| Gravação | S ou N | obrigatória em pastas com gravações |
-| Link da gravação | link `http` ou `https` | opcional, disponível só quando Gravação é S |
-
-A largura das colunas se ajusta ao texto, e textos longos quebram de linha dentro da própria coluna. Em janelas estreitas, a tabela rola para o lado.
+1. Feche a versão 1, espere 10 segundos e **copie a pasta `dados` para outro lugar**.
+2. Coloque o novo `.exe` **ao lado da pasta `dados`** e abra-o.
+3. Escolha **Usar dados da versão 1** e confira o resumo. Os dados são copiados, e os originais não mudam.
+4. Confira tudo e **pare de usar a versão 1**. As duas não compartilham dados: o que for salvo em uma não aparece na outra.
 
 ## Onde ficam os dados
 
-Tudo fica neste computador, na pasta `dados`, criada ao lado do `.exe`:
+Os locais são fixos e não dependem de onde o aplicativo está. Eles também aparecem em **Ajustes > Seus dados**.
 
-| Arquivo | Para que serve |
+| | Windows | Mac |
+|---|---|---|
+| Dados | `%APPDATA%\OrganizaEstudos\dados` | `~/Library/Application Support/OrganizaEstudos/dados` |
+| Backups | `%USERPROFILE%\OrganizaEstudos-Backups` | `~/OrganizaEstudos-Backups` |
+
+- Cada conta Google tem sua própria pasta. Os dados sem conta ficam em `local`.
+- Se o aplicativo não puder gravar, ele mostra um erro e **não troca de pasta sozinho**.
+- Se o banco sumir ou estiver danificado, o aplicativo restaura a cópia válida mais recente e avisa. Se não houver nenhuma, pergunta o que fazer. Arquivos com problema não são apagados.
+
+## Backups, exportação e importação
+
+Tudo fica em **Ajustes > Seus dados**.
+
+- **Backups:** são criados ao salvar, se o último tiver mais de 15 minutos, e sempre antes de excluir, importar, restaurar, juntar dados ou receber mudanças de outro aparelho. O aplicativo guarda os 60 mais recentes. Dos mais antigos, guarda o último de cada dia, até somar 60 dias com backup.
+- **Restaurar:** antes de restaurar, o aplicativo guarda os dados atuais. Com uma conta conectada, a mudança também chega aos outros aparelhos.
+- **Exportar:** cria um arquivo que funciona no Windows e no Mac. Ele não inclui conta, histórico nem acesso ao Google.
+- **Importar:** mostra um resumo e permite juntar ou substituir os dados, sempre com backup.
+
+**Exporte seus dados de vez em quando e guarde o arquivo em outro lugar**, como um pendrive. Os backups automáticos ficam no mesmo computador e podem se perder junto com ele. **Sincronização não é backup**, porque uma exclusão também chega aos outros aparelhos.
+
+## Sincronização com Google Drive (opcional)
+
+O login só aparece se quem gerou o aplicativo tiver configurado o Google ([instruções](docs/GOOGLE.md)).
+
+1. Em **Ajustes**, clique em **Entrar com Google** e continue no navegador.
+2. Confira o resumo. **Nada é enviado antes da sua confirmação.**
+3. No outro aparelho, entre com a mesma conta.
+
+O aplicativo sincroniza ao abrir, alguns segundos depois de salvar, a cada 2 minutos e quando você volta à janela. Ao fechar, espera até 4 segundos para enviar o que falta. O que não for enviado continua salvo e fica para a próxima abertura.
+
+| Mensagem no rodapé | O que significa |
 |---|---|
-| `dados.json` | Banco de dados |
-| `dados.backup.json` | Versão anterior à última alteração |
-| `dados.corrompido-*.json` | Só aparece se o banco ficar ilegível. É uma cópia do arquivo com problema |
-| `em-uso.lock` | Impede que dois programas usem os mesmos dados ao mesmo tempo |
+| **Conflito para revisar** | O mesmo item mudou em dois aparelhos. As versões foram guardadas para você escolher |
+| **Confirme as exclusões** | Outro aparelho excluiu muitos itens. Nada é excluído aqui antes da sua decisão |
+| **Faltam arquivos no Drive** | Os dados daqui foram mantidos. Você pode restaurar a lixeira do Drive ou reenviar o que falta |
+| **Sem internet** | Você pode continuar usando. O envio acontece depois |
 
-Se o Windows não permitir gravar ao lado do `.exe`, como em **Arquivos de Programas**, os dados ficam em `%LOCALAPPDATA%\OrganizaEstudos`.
+**Ao sair da conta**, os dados continuam no computador por padrão. Em um computador compartilhado, marque a opção para remover os dados e os backups da conta. Sair não apaga o que está no Drive nem desconecta os outros aparelhos.
 
-- **Levar para outro computador:** feche o aplicativo, espere 10 segundos e copie o `.exe` **junto com a pasta `dados`**.
-- **Começar vazio em outro computador:** copie **só o `.exe`**.
-- **Fazer uma cópia de segurança:** com o aplicativo fechado, copie a pasta `dados` para outro lugar. O `dados.backup.json` guarda apenas uma versão e não substitui essa cópia.
-- **Atualizar o aplicativo:** com ele fechado, substitua apenas o `.exe`.
+## Regras das tabelas
 
-Os dados não são criptografados. Quem tiver acesso à pasta poderá lê-los.
+| Coluna | Regra |
+|---|---|
+| Data | obrigatória |
+| Aula | número inteiro obrigatório, de 1 a 999999 |
+| Presença | Presente ou Falta |
+| Conteúdo abordado | opcional |
+| Gravação | obrigatória em pastas com gravações |
+| Link da gravação | opcional e disponível só quando Gravação é "Sim" |
 
-### Exemplo do `dados.json`
+- Uma pasta marcada como **sem gravações** esconde essas colunas em todas as subpastas. Links já salvos ficam guardados.
+- A **numeração automática** usa o maior número de aula + 1. Se dois aparelhos criarem o mesmo número sem internet, as duas aulas são mantidas e aparece um aviso.
 
-```json
-{
-  "versao": 1,
-  "configuracoes": { "temaEscuro": false, "aulaAutomatica": true },
-  "itens": [
-    { "id": "p1", "tipo": "pasta", "paiId": null, "nome": "Matemática", "cor": "#2f7fd1", "temGravacoes": true },
-    {
-      "id": "a1", "tipo": "arquivo", "paiId": "p1", "nome": "Cálculo I",
-      "fileiras": [
-        {
-          "id": "f1", "data": "2026-03-09", "aula": 1, "presenca": true,
-          "conteudo": "Limites", "gravacao": true, "linkGravacao": "https://exemplo.com/aula1"
-        }
-      ]
-    }
-  ]
-}
-```
+## Como desenvolver
 
-- `paiId` indica a pasta em que o item está (`null` = nível principal).
-- `temGravacoes` fica `null` em pastas criadas dentro de uma pasta marcada com "Não".
-- `gravacao` fica `null` em fileiras criadas em pastas sem gravações.
+É preciso ter o [Node.js](https://nodejs.org) 22.12 ou mais novo. Para gerar o aplicativo do Windows, dê dois cliques em `gerar-windows.bat`. Ele instala as dependências, executa os testes e cria o `.exe` na pasta `distribuicao`.
 
-## Organização do código
+Também dá para executar cada etapa no PowerShell:
 
-```
-OrganizaEstudos/
-├── OrganizaEstudos.exe        Aplicativo pronto (o único arquivo necessário para usar)
-├── compilar.bat               Gera o .exe de novo com dois cliques
-├── README.md
-└── src/
-    ├── icone.ico              Ícone do .exe
-    ├── servidor/              Programa em C#
-    │   ├── Programa.cs            Início, pasta de dados e controle de cópias abertas
-    │   ├── Servidor.cs            Servidor local: entrega a interface, lê e grava os dados
-    │   ├── BancoDeDados.cs        Leitura, gravação segura e recuperação do JSON
-    │   ├── ControleDeJanelas.cs   Encerra o programa quando a última janela é fechada
-    │   └── Navegador.cs           Abre a janela no Edge, Chrome ou navegador padrão
-    └── interface/             Telas (HTML, CSS e JavaScript puros)
-        ├── index.html             Estrutura da página e formulários
-        ├── estilos.css            Aparência e temas claro e escuro
-        ├── icone.svg              Ícone da janela
-        └── js/
-            ├── principal.js       Início: liga os dados à tela
-            ├── estado.js          Dados em memória e regras (herança, numeração)
-            ├── api.js             Comunicação com o servidor local
-            ├── arvore.js          Aba lateral de pastas e arquivos
-            ├── tabela.js          Tabela e definição das colunas
-            ├── dialogos.js        Formulários, validações e ajustes
-            ├── menu.js            Menus dos botões + e ⋮
-            └── util.js            Funções de apoio
-```
+| Comando | Para que serve |
+|---|---|
+| `npm ci` | Baixa as dependências para a pasta do projeto |
+| `npm test` | Executa os testes, sem usar dados nem contas reais |
+| `npm start` | Abre o aplicativo em desenvolvimento, com os dados em uma pasta **separada** da real |
+| `npm run windows` | Gera o `.exe` |
 
-### Como funciona
+O `.exe` gerado passa de 100 MB, o limite do GitHub para arquivos comuns, e por isso a pasta `distribuicao` fica fora do Git. Para distribuí-lo, anexe o arquivo a uma **Release** do GitHub.
 
-1. O `.exe` inicia um pequeno servidor em `localhost`, acessível só no próprio computador, e abre a interface em uma janela. A interface fica embutida no `.exe`.
-2. A cada alteração, a interface envia todos os dados ao servidor. A tela só é atualizada depois que eles são gravados no disco.
-3. Os dados vão primeiro para um arquivo temporário, que então substitui o `dados.json`. A versão anterior vira o backup.
-4. Se outra janela tiver salvado algo antes, a interface lê os dados novos e refaz a alteração sobre eles.
-5. A API exige um cabeçalho próprio, o que impede que sites abertos no navegador leiam ou alterem os dados.
+O `OrganizaEstudos.exe` na raiz do projeto é a **versão 1** e foi mantido só até você concluir a migração. O código dela está no commit `8ac94f7`.
 
-## Como alterar o código
-
-1. Edite os arquivos em `src`.
-2. Feche o aplicativo e espere 10 segundos.
-3. Dê dois cliques em `compilar.bat`. Ele usa o compilador C# que já vem no Windows, sem instalar nada.
-4. Abra o novo `OrganizaEstudos.exe`.
-
-Ao criar um arquivo em `src/interface`, inclua uma linha `/resource` para ele no `compilar.bat`. Arquivos `.cs` em `src/servidor` são incluídos automaticamente, mas o compilador do Windows só aceita a sintaxe até o **C# 5**.
-
-Para testar sem mexer nos seus dados, abra o PowerShell na pasta do projeto, execute o comando abaixo e acesse <http://localhost:5188>:
-
-```powershell
-.\OrganizaEstudos.exe --dados "$env:TEMP\teste-estudos" --porta 5188 --sem-janela
-```
-
-Nesse modo, o programa não se encerra sozinho. Para fechá-lo:
-
-```powershell
-Stop-Process -Name OrganizaEstudos
-```
+Mantenha o Electron atualizado, porque ele inclui o navegador usado pelo aplicativo. Depois de atualizar, execute os testes e gere uma nova versão.

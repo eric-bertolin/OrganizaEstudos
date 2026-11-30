@@ -1,7 +1,8 @@
 // Janelas de formulário: pasta, arquivo, fileira, exclusão e ajustes.
 
+import { abrir, mostrarErro } from './formulario.js';
 import {
-  alterar, buscarItem, exigirItem, idsComDescendentes, novoId, obterDados,
+  alterar, aplicarEdicao, buscarItem, ErroDeEdicao, exigirItem, idsComDescendentes, novoId, obterDados,
   pastaSemGravacoes, permiteGravacoes, proximaAula,
 } from './estado.js';
 import { criar, formatarData, normalizarLink } from './util.js';
@@ -9,61 +10,25 @@ import { criar, formatarData, normalizarLink } from './util.js';
 const CORES = ['#2f7fd1', '#1f9d86', '#5a9e3a', '#e0a526', '#e0743a', '#d14b5a', '#b04fa3', '#7560cf'];
 const NOMES_DAS_CORES = ['Azul', 'Turquesa', 'Verde', 'Amarelo', 'Laranja', 'Vermelho', 'Rosa', 'Roxo'];
 
+const AVISO_DE_BACKUP = 'Um backup será criado antes. Para voltar atrás, use Ajustes > Backups e Restaurar.';
+
 const porId = (id) => document.getElementById(id);
 
-function mostrarErro(dialogo, mensagem) {
-  const erro = dialogo.querySelector('.erro');
-  erro.textContent = mensagem;
-  erro.hidden = !mensagem;
-}
-
-/** Informa qual campo falta preencher ou está errado. */
-function validarCampos(formulario) {
-  for (const campo of formulario.elements) {
-    if (!campo.willValidate || campo.validity.valid) continue;
-    const rotulo = campo.closest('fieldset')?.querySelector('legend')
-      ?? campo.closest('label').querySelector('span');
-    const nome = rotulo.textContent;
-    campo.focus();
-
-    const { badInput, valueMissing } = campo.validity;
-    if (valueMissing && !badInput) throw new Error(`Preencha o campo "${nome}".`);
-    if (campo.type === 'number') {
-      throw new Error(`O campo "${nome}" deve ser um número inteiro de ${campo.min} a ${campo.max}.`);
-    }
-    throw new Error(`O valor do campo "${nome}" não é válido.`);
-  }
-}
-
-/** Abre o diálogo e só o fecha depois que "aoSalvar" terminar sem erro. */
-function abrir(dialogo, aoSalvar) {
-  const formulario = dialogo.querySelector('form');
-  const botaoSalvar = formulario.querySelector('[type="submit"]');
-  let salvando = false;
-
-  mostrarErro(dialogo, '');
-  dialogo.querySelector('[data-cancelar]').onclick = () => { if (!salvando) dialogo.close(); };
-  dialogo.oncancel = (evento) => { if (salvando) evento.preventDefault(); };
-
-  formulario.onsubmit = async (evento) => {
-    evento.preventDefault();
-    if (salvando || !aoSalvar) return;
-    salvando = true;
-    botaoSalvar.disabled = true;
-    mostrarErro(dialogo, '');
+/**
+ * Edita um item pelo formulário. Se ele mudou em outro aparelho enquanto era
+ * editado, o primeiro "Salvar" avisa e o segundo confirma a substituição.
+ */
+function criarEdicao(original) {
+  const inicial = structuredClone(original);
+  let aceito = null;
+  return async (localizar, valores) => {
     try {
-      validarCampos(formulario);
-      await aoSalvar();
-      dialogo.close();
+      await alterar((base) => aplicarEdicao(localizar(base), inicial, valores, aceito));
     } catch (erro) {
-      mostrarErro(dialogo, erro.message);
-    } finally {
-      salvando = false;
-      botaoSalvar.disabled = false;
+      if (erro instanceof ErroDeEdicao) aceito = erro.atual;
+      throw erro;
     }
   };
-
-  dialogo.showModal();
 }
 
 function lerNome(campos) {
@@ -116,13 +81,14 @@ export function dialogoPasta({ pasta = null, paiId = null, aoCriar }) {
     : 'Se "Não", as colunas de gravação não aparecem nos arquivos desta pasta nem nos das subpastas.'
       + (pasta ? ' Links já salvos ficam guardados e voltam a aparecer se você escolher "Sim".' : '');
 
+  const editar = pasta && criarEdicao(pasta);
   abrir(dialogo, async () => {
     const valores = { nome: lerNome(campos), cor: campos.cor.value };
     // Com valor herdado, a escolha própria da pasta é mantida como estava.
     if (!herdado) valores.temGravacoes = campos.temGravacoes.value === 'sim';
 
     if (pasta) {
-      await alterar((base) => Object.assign(exigirItem(pasta.id, base), valores));
+      await editar((base) => exigirItem(pasta.id, base), valores);
     } else {
       const nova = { id: novoId(), tipo: 'pasta', paiId, temGravacoes: null, ...valores };
       await alterar((base) => {
@@ -131,7 +97,7 @@ export function dialogoPasta({ pasta = null, paiId = null, aoCriar }) {
       });
       aoCriar?.(nova);
     }
-  });
+  }, { proteger: true });
 }
 
 // ---------- Arquivo ----------
@@ -144,10 +110,11 @@ export function dialogoArquivo({ arquivo = null, paiId, aoCriar }) {
   dialogo.querySelector('[data-titulo]').textContent = arquivo ? 'Renomear arquivo' : 'Novo arquivo';
   campos.nome.value = arquivo?.nome ?? '';
 
+  const editar = arquivo && criarEdicao(arquivo);
   abrir(dialogo, async () => {
     const nome = lerNome(campos);
     if (arquivo) {
-      await alterar((base) => { exigirItem(arquivo.id, base).nome = nome; });
+      await editar((base) => exigirItem(arquivo.id, base), { nome });
     } else {
       const novo = { id: novoId(), tipo: 'arquivo', paiId, nome, fileiras: [] };
       await alterar((base) => {
@@ -156,7 +123,7 @@ export function dialogoArquivo({ arquivo = null, paiId, aoCriar }) {
       });
       aoCriar?.(novo);
     }
-  });
+  }, { proteger: true });
 }
 
 // ---------- Fileira ----------
@@ -200,6 +167,7 @@ export function dialogoFileira(arquivo, fileira = null) {
   }
   atualizarLink();
 
+  const editar = fileira && criarEdicao(fileira);
   abrir(dialogo, async () => {
     const valores = {
       data: campos.data.value,
@@ -217,28 +185,39 @@ export function dialogoFileira(arquivo, fileira = null) {
       }
     }
 
+    if (fileira) {
+      await editar((base) => exigirFileira(arquivo.id, fileira.id, base), valores);
+      return;
+    }
+    const nova = { id: novoId(), gravacao: null, linkGravacao: '', ...valores };
     await alterar((base) => {
       const destino = exigirItem(arquivo.id, base);
-      if (fileira) {
-        const atual = destino.fileiras.find((item) => item.id === fileira.id);
-        if (!atual) throw new Error('Esta fileira não existe mais. Ela pode ter sido excluída em outra janela.');
-        Object.assign(atual, valores);
-      } else {
-        const nova = { id: novoId(), gravacao: null, linkGravacao: '', ...valores };
-        if (automatica && destino.fileiras.length > 0) nova.aula = proximaAula(destino);
-        destino.fileiras.push(nova);
-      }
+      if (automatica && destino.fileiras.length > 0) nova.aula = proximaAula(destino);
+      destino.fileiras.push(nova);
     });
-  });
+  }, { proteger: true });
+}
+
+function exigirFileira(arquivoId, id, base) {
+  const fileira = exigirItem(arquivoId, base).fileiras.find((atual) => atual.id === id);
+  if (!fileira) throw new Error('Esta fileira não existe mais. Ela pode ter sido excluída em outro aparelho.');
+  return fileira;
 }
 
 // ---------- Exclusão ----------
 
-function confirmarExclusao(titulo, mensagem, mudanca) {
+/** "retratar" descreve o que será excluído. Se isso mudar antes da confirmação, nada é excluído. */
+function confirmarExclusao(titulo, mensagem, retratar, mudanca) {
   const dialogo = porId('dialogo-excluir');
   dialogo.querySelector('[data-titulo]').textContent = titulo;
   dialogo.querySelector('[data-mensagem]').textContent = mensagem;
-  abrir(dialogo, () => alterar(mudanca));
+  const mostrado = JSON.stringify(retratar(obterDados()));
+  abrir(dialogo, () => alterar((base) => {
+    if (JSON.stringify(retratar(base)) !== mostrado) {
+      throw new Error('O conteúdo mudou em outro aparelho. Nada foi excluído. Cancele, confira e tente de novo.');
+    }
+    mudanca(base);
+  }));
 }
 
 const contar = (quantidade, singular, plural) => `${quantidade} ${quantidade === 1 ? singular : plural}`;
@@ -252,13 +231,17 @@ export function excluirItem(item) {
     mensagem = dentro.length
       ? `A pasta contém ${contar(pastas, 'subpasta', 'subpastas')} e `
         + `${contar(dentro.length - pastas, 'arquivo', 'arquivos')}, que também serão excluídos. `
-        + 'Não é possível desfazer.'
-      : 'A pasta está vazia. Não é possível desfazer.';
+        + AVISO_DE_BACKUP
+      : 'A pasta está vazia.';
   } else {
-    mensagem = `A tabela tem ${contar(item.fileiras.length, 'fileira', 'fileiras')}. Não é possível desfazer.`;
+    mensagem = `A tabela tem ${contar(item.fileiras.length, 'fileira', 'fileiras')}. ${AVISO_DE_BACKUP}`;
   }
 
-  confirmarExclusao(`Excluir "${item.nome}"?`, mensagem, (base) => {
+  const retratar = (base) => {
+    const ids = idsComDescendentes(item.id, base);
+    return base.itens.filter((outro) => ids.has(outro.id));
+  };
+  confirmarExclusao(`Excluir "${item.nome}"?`, mensagem, retratar, (base) => {
     const ids = idsComDescendentes(item.id, base);
     base.itens = base.itens.filter((outro) => !ids.has(outro.id));
   });
@@ -268,7 +251,8 @@ export function excluirFileira(arquivo, fileira) {
   confirmarExclusao(
     `Excluir a aula ${fileira.aula}?`,
     `A fileira do dia ${formatarData(fileira.data)} será excluída. `
-      + 'As outras aulas mantêm seus números. Não é possível desfazer.',
+      + `As outras aulas mantêm seus números. ${AVISO_DE_BACKUP}`,
+    (base) => exigirFileira(arquivo.id, fileira.id, base),
     (base) => {
       const destino = exigirItem(arquivo.id, base);
       destino.fileiras = destino.fileiras.filter((item) => item.id !== fileira.id);

@@ -1,0 +1,19 @@
+{
+  "name": "organiza-estudos",
+  "productName": "Organiza Estudos",
+  "version": "2.0.0",
+  "description": "Organização de estudos em pastas e tabelas de aulas",
+  "author": "Organiza Estudos",
+  "private": true,
+  "type": "module",
+  "main": "src/principal/principal.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"testes/*.test.js\"",
+    "windows": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -1,51 +1,23 @@
-// Comunicação com o servidor local (src/servidor/Servidor.cs).
+// Comunicação com o programa (src/principal/preload.cjs e operacoes.js).
 
-const ID_DA_JANELA = crypto.randomUUID();
+const ponte = window.organizaEstudos;
 
 export class ErroDeConflito extends Error {}
 
-async function pedir(metodo, caminho, { corpo, cabecalhos, ...opcoes } = {}) {
-  let resposta;
-  try {
-    resposta = await fetch(`/api/${caminho}`, {
-      method: metodo,
-      body: corpo,
-      headers: { 'X-Organiza-Estudos': '1', ...cabecalhos },
-      ...opcoes,
-    });
-  } catch {
-    throw new Error('O aplicativo foi encerrado. Feche esta janela e abra o OrganizaEstudos.exe novamente.');
-  }
-  if (resposta.status === 409) throw new ErroDeConflito(await resposta.text());
-  if (!resposta.ok) throw new Error(await resposta.text());
-  return resposta;
+/** Pede uma operação ao programa. Erros já vêm com a mensagem para o usuário. */
+export async function chamar(operacao, ...argumentos) {
+  const resposta = await ponte.chamar(operacao, ...argumentos);
+  if (resposta.ok) return resposta.valor;
+
+  const { codigo, mensagem } = resposta.erro;
+  if (codigo === 'conflito') throw new ErroDeConflito(mensagem);
+  throw Object.assign(new Error(mensagem), { codigo });
 }
 
-export async function lerDados() {
-  const resposta = await pedir('GET', 'dados');
-  return { dados: await resposta.json(), versao: resposta.headers.get('X-Versao') };
-}
+/** Avisa quando os dados ou a sincronização mudam fora desta tela. */
+export const aoMudarNoPrograma = (funcao) => ponte.aoMudar(funcao);
+
+export const lerDados = () => chamar('ler');
 
 /** Grava tudo e devolve a nova versão. */
-export async function gravarDados(dados, versao) {
-  const resposta = await pedir('PUT', 'dados', {
-    corpo: JSON.stringify(dados, null, 2),
-    cabecalhos: { 'Content-Type': 'application/json', 'X-Versao': versao },
-  });
-  return resposta.headers.get('X-Versao');
-}
-
-function avisarJanela(acao) {
-  // keepalive: o aviso é enviado mesmo com a janela já fechando.
-  return pedir('POST', `janela/${acao}`, {
-    cabecalhos: { 'X-Janela': ID_DA_JANELA },
-    keepalive: true,
-  }).catch(() => {});
-}
-
-/** Faz o programa se encerrar sozinho depois que a última janela for fechada. */
-export function acompanharJanela() {
-  avisarJanela('abrir');
-  addEventListener('pagehide', () => avisarJanela('fechar'));
-  addEventListener('pageshow', (evento) => { if (evento.persisted) avisarJanela('abrir'); });
-}
+export const gravarDados = (dados, versao) => chamar('salvar', dados, versao);
