@@ -34,7 +34,9 @@ export async function pedirToken(parametros, { cliente, buscar, enderecos, sinal
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: cliente.client_id, client_secret: cliente.client_secret, ...parametros,
+        client_id: cliente.client_id,
+        ...(cliente.client_secret && { client_secret: cliente.client_secret }),
+        ...parametros,
       }).toString(),
       signal: sinal ? AbortSignal.any([sinal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     });
@@ -50,7 +52,7 @@ export async function pedirToken(parametros, { cliente, buscar, enderecos, sinal
   if (resposta.status === 429 || resposta.status >= 500) {
     throw new ErroDoApp('servico-indisponivel', 'O Google está indisponível no momento. Vamos tentar de novo mais tarde.');
   }
-  throw new ErroDoApp('login-recusado', 'O Google recusou a identificação do aplicativo. Confira o arquivo google.json.');
+  throw new ErroDoApp('login-recusado', 'O Google recusou a identificação do aplicativo. Confira se ela ainda existe no Google Cloud ou escolha um arquivo novo.');
 }
 
 /** Espera o navegador voltar para um endereço que só existe neste computador. */

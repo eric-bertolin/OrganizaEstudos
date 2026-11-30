@@ -3,6 +3,7 @@
 //   <base>/config.json                 espaço em uso
 //   <base>/dados/<espaço>/             banco de cada espaço
 //   <base>/credenciais/<espaço>.bin    autorização do Google, criptografada pelo sistema
+//   <base>/credenciais/cliente.bin     arquivo do Google escolhido pelo usuário, também criptografado
 //   <backups>/<espaço>/                backups com data de cada espaço
 //
 // O espaço "local" não usa a nuvem. Cada conta tem o seu ("google-..."), e por
@@ -11,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { interpretarCliente } from '../nuvem/clienteGoogle.js';
 import { Armazenamento } from './armazenamento.js';
 import { gravarComSeguranca, lerSeExistir } from './disco.js';
 import { conteudoVazio, ErroDoApp, resumir } from './modelo.js';
@@ -25,6 +27,7 @@ const temItens = (repositorio) => repositorio.conteudo.itens.length > 0;
 
 export class Aplicativo {
   #espaco = null;
+  #cliente = null; // identificação do aplicativo no Google
   #sincronizador = null;
   #cancelarNuvem = null;
   #login = null;
@@ -32,12 +35,16 @@ export class Aplicativo {
 
   /**
    * cofre: { disponivel(), cifrar(texto), decifrar(texto) }, ligado a este computador
-   * entrar({ sinal }): faz o login e devolve as credenciais; null se o login não foi configurado
-   * criarNuvem({ credenciais, sinal }): devolve o acesso ao serviço
+   * clienteEmbutido: identificação gerada junto com o aplicativo, se houver
+   * entrar({ cliente, sinal }): faz o login e devolve as credenciais
+   * criarNuvem({ cliente, credenciais, sinal }): devolve o acesso ao serviço
    */
-  constructor({ base, pastaDeBackups, aparelho, cofre, entrar, criarNuvem, aoMudar = () => {}, esperar }) {
+  constructor({
+    base, pastaDeBackups, aparelho, cofre, clienteEmbutido = null, entrar, criarNuvem, aoMudar = () => {}, esperar,
+  }) {
     Object.assign(this, { base, pastaDeBackups, aparelho, cofre, entrar, criarNuvem, aoMudar, esperar });
     this.repositorio = null;
+    this.#cliente = this.#decifrar(this.#arquivoDeCredenciais('cliente')) ?? clienteEmbutido;
   }
 
   // ---------- Abertura ----------
@@ -142,14 +149,35 @@ export class Aplicativo {
 
   // ---------- Conta ----------
 
-  #lerCredenciais() {
-    const texto = lerSeExistir(this.#arquivoDeCredenciais(this.#espaco));
+  /** Devolve null se o arquivo não existe, veio de outro computador ou está danificado. */
+  #decifrar(arquivo) {
+    const texto = lerSeExistir(arquivo);
     if (texto === null) return null;
     try {
       return JSON.parse(this.cofre.decifrar(texto));
     } catch {
-      return null; // feita em outro computador ou danificada: basta entrar de novo
+      return null; // basta escolher o arquivo do Google ou entrar de novo
     }
+  }
+
+  #cifrar(arquivo, valor) {
+    if (!this.cofre.disponivel()) {
+      throw new ErroDoApp('sem-cofre', 'Este computador não consegue guardar o acesso ao Google com segurança.');
+    }
+    gravarComSeguranca(arquivo, this.cofre.cifrar(JSON.stringify(valor)));
+  }
+
+  /** Guarda a identificação do aplicativo, a partir do arquivo baixado do Google. */
+  configurarLogin(texto) {
+    if (this.conectado) {
+      throw new ErroDoApp('conectado', 'Saia da conta antes de trocar o arquivo do Google. Seus dados continuam neste computador.');
+    }
+    const cliente = interpretarCliente(texto);
+    this.cancelarConexao();
+    this.#cifrar(this.#arquivoDeCredenciais('cliente'), cliente);
+    this.#cliente = cliente;
+    this.#prepararSincronizacao();
+    this.aoMudar();
   }
 
   #pararSincronizacao() {
@@ -160,13 +188,14 @@ export class Aplicativo {
   }
 
   #prepararSincronizacao() {
-    if (!this.repositorio.sincronizacao || !this.entrar) return;
-    const credenciais = this.#lerCredenciais();
-    if (!credenciais) return;
+    if (!this.repositorio.sincronizacao || !this.#cliente) return;
+    const credenciais = this.#decifrar(this.#arquivoDeCredenciais(this.#espaco));
+    // Uma autorização só funciona com a identificação usada para criá-la.
+    if (!credenciais || (credenciais.client_id ?? this.#cliente.client_id) !== this.#cliente.client_id) return;
     this.#cancelarNuvem = new AbortController();
     this.#sincronizador = new Sincronizador({
       repositorio: this.repositorio,
-      nuvem: this.criarNuvem({ credenciais, sinal: this.#cancelarNuvem.signal }),
+      nuvem: this.criarNuvem({ cliente: this.#cliente, credenciais, sinal: this.#cancelarNuvem.signal }),
       aoMudar: this.aoMudar,
       esperar: this.esperar,
     });
@@ -177,8 +206,9 @@ export class Aplicativo {
    * enviado nem alterado: devolve um resumo para o usuário decidir.
    */
   async conectar() {
-    if (!this.entrar) {
-      throw new ErroDoApp('nao-configurado', 'O login com Google ainda não foi configurado nesta versão do aplicativo.');
+    const cliente = this.#cliente;
+    if (!cliente) {
+      throw new ErroDoApp('nao-configurado', 'Antes de entrar, escolha o arquivo baixado do Google em Ajustes.');
     }
     if (!this.cofre.disponivel()) {
       throw new ErroDoApp('sem-cofre', 'Este computador não consegue guardar o acesso ao Google com segurança.');
@@ -188,8 +218,8 @@ export class Aplicativo {
     this.#login = login;
     const sinal = login.signal;
     try {
-      const credenciais = await this.entrar({ sinal });
-      const nuvem = this.criarNuvem({ credenciais, sinal });
+      const credenciais = { ...await this.entrar({ cliente, sinal }), client_id: cliente.client_id };
+      const nuvem = this.criarNuvem({ cliente, credenciais, sinal });
       const conta = await nuvem.identificar();
       const espaco = espacoDaConta(conta.id);
 
@@ -269,7 +299,7 @@ export class Aplicativo {
   }
 
   #guardarCredenciais(espaco, credenciais) {
-    gravarComSeguranca(this.#arquivoDeCredenciais(espaco), this.cofre.cifrar(JSON.stringify(credenciais)));
+    this.#cifrar(this.#arquivoDeCredenciais(espaco), credenciais);
   }
 
   /**
@@ -329,7 +359,7 @@ export class Aplicativo {
       pastaDeDados: armazenamento.pasta,
       pastaDeBackups: armazenamento.pastaDeBackups,
       avisoDeBackup: repositorio.avisoDeBackup,
-      loginConfigurado: Boolean(this.entrar),
+      loginConfigurado: this.#cliente !== null,
       conta: sincronizacao && {
         email: sincronizacao.conta.email,
         conectada: this.conectado,

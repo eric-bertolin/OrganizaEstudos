@@ -1,50 +1,83 @@
-# Como ativar o login com Google
+# Login com Google
 
-Sem esta configuração, o aplicativo funciona normalmente, mas sem sincronização. **Só você pode fazer estes passos**, porque eles usam sua conta e exigem aceitar os termos do Google. Os nomes das telas e as regras podem mudar, então confira também a [documentação oficial](https://developers.google.com/identity/protocols/oauth2/native-app).
+O aplicativo salva os dados direto no **seu Google Drive**. Não é preciso criar servidor nem banco. O Google só exige um cadastro que identifique o aplicativo, feito **uma vez**.
 
-## 1. Criar a identificação do aplicativo
+**Só você pode fazer o cadastro**, porque ele usa sua conta e exige aceitar os termos do Google. Os nomes das telas podem mudar.
 
-1. Abra o [Google Cloud Console](https://console.cloud.google.com) e crie um projeto, como **Organiza Estudos**.
-2. Em **APIs e serviços > Biblioteca**, ative a **Google Drive API**.
-3. Abra **Google Auth Platform** e preencha o nome do aplicativo e os e-mails de contato.
-4. Em **Público-alvo**, escolha **Externo** e mantenha o aplicativo **em teste**.
-5. Em **Usuários de teste**, adicione os e-mails de quem vai testar. Comece com 2 ou 3 pessoas.
-6. Em **Acesso a dados**, adicione **apenas** esta permissão:
-   `https://www.googleapis.com/auth/drive.file`
-7. Em **Clientes**, crie um cliente do tipo **App para computador**.
-8. **Baixe o arquivo JSON assim que criar o cliente.** Talvez não seja possível ver o segredo depois.
+## 1. Uso próprio: modo Pessoal (recomendado)
 
-Use **o mesmo cliente no Windows e no Mac**. Com projetos diferentes, um aplicativo não encontra os arquivos criados pelo outro.
+Neste modo, só a conta que criou o cadastro pode entrar. Não é preciso passar por verificação nem cadastrar usuários de teste, e o acesso não tem o limite de 7 dias do modo de teste ([documentação do Google](https://support.google.com/cloud/answer/15544987?hl=en)).
 
-## 2. Colocar a identificação no aplicativo
+1. Abra o [cadastro no modo Pessoal](https://console.cloud.google.com/auth/overview/personal) com **a mesma conta do Drive que você vai usar**.
+2. Crie ou escolha um projeto do modo Pessoal.
+3. Em **Application type** (tipo de aplicativo), escolha **Desktop app** (app para computador). Não marque a opção de agente de IA.
+4. Leia os termos. Se concordar, marque a caixa e clique em **Continue**.
+5. Clique em **Download JSON** **antes de fechar a janela**. Depois, não dá para ver o segredo completo de novo.
+6. Abra a [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com), confira se **o mesmo projeto** está selecionado e ative-a.
+7. No aplicativo, abra **Ajustes > Configurar login com Google > Escolher arquivo JSON**.
+8. Clique em **Entrar com Google** e use a mesma conta do cadastro.
 
-1. Renomeie o arquivo baixado para `google.json`.
-2. Coloque-o na pasta `configuracao`. O formato está em `google.exemplo.json`.
-3. Confirme que o Git está ignorando o arquivo:
+O aplicativo guarda uma cópia do arquivo, criptografada para o seu usuário neste computador. **Não é preciso gerar o aplicativo de novo.**
+
+**Guarde o arquivo original em um lugar seguro, fora do projeto**, e escolha **o mesmo arquivo** no outro computador. Um arquivo de outro projeto não encontraria os dados já enviados. Não envie o arquivo para ninguém nem o coloque no Git.
+
+Vale saber:
+- **O modo Pessoal é definitivo.** Para abrir o aplicativo a outras pessoas, é preciso criar outro projeto. Exporte seus dados antes de trocar.
+- **O cadastro pode ser apagado após 6 meses sem uso.** O Google avisa 30 dias antes, e dá para restaurá-lo em até 30 dias depois da exclusão.
+- **Para trocar o arquivo**, saia da conta sem remover os dados e clique em **Trocar arquivo do Google**. Depois, entre de novo.
+
+### Se não funcionar
+
+| O que aparece | O que fazer |
+|---|---|
+| **Arquivo de um aplicativo da Web** | Crie outro cadastro do tipo **Desktop app** |
+| **`client_user_mismatch`** | Entre com a conta que criou o cadastro |
+| **Falta ativar a Google Drive API** | Ative-a no mesmo projeto, espere alguns minutos e tente de novo |
+| **Permissão do Drive ausente** | Entre de novo e marque a permissão na tela do Google |
+| **Identificação recusada** | Confira se o cadastro ainda existe. Se precisar, baixe um novo arquivo |
+
+A documentação do Google que consultamos não confirma que o modo Pessoal aceita a permissão `drive.file`. O login com o Google real **ainda não foi testado**.
+
+## 2. Para outras pessoas usarem
+
+Use um **projeto novo**, que não esteja no modo Pessoal. Use sempre o mesmo projeto no Windows e no Mac.
+
+1. No [Google Cloud Console](https://console.cloud.google.com), crie um projeto e ative a **Google Drive API**.
+2. Em **Google Auth Platform**, preencha o nome do aplicativo e os contatos. Escolha **Externo** e mantenha o aplicativo **em teste**.
+3. Em **Usuários de teste**, adicione os e-mails de quem vai testar.
+4. Em **Acesso a dados**, adicione **apenas** `https://www.googleapis.com/auth/drive.file`.
+5. Em **Clientes**, crie um cliente do tipo **App para computador** e guarde o arquivo JSON assim que ele for criado.
+
+Cada pessoa pode escolher esse arquivo nos Ajustes. Se preferir **incluí-lo no aplicativo**, para ninguém precisar escolher:
+
+1. Salve o arquivo como `configuracao/google.json`. Ele deve ter o mesmo formato de `google.exemplo.json`.
+2. Execute o comando abaixo. Ele deve mostrar `configuracao/google.json`. **Se não mostrar nada, não faça commit:**
 
 ```powershell
 git check-ignore configuracao/google.json
 ```
 
-O comando deve mostrar `configuracao/google.json`. **Se não mostrar nada, não faça commit.**
+3. Gere o aplicativo de novo com `gerar-windows.bat`.
 
-4. Para testar sem usar seus dados reais, execute `npm start`. Para distribuir, gere o aplicativo de novo com `gerar-windows.bat`.
-
-Se o `google.json` for parar no GitHub, crie outro cliente e apague o antigo. Apagar o arquivo em um novo commit não o remove do histórico do Git.
+Se um arquivo for escolhido nos Ajustes, ele vale no lugar do que foi incluído. Em aplicativos para computador, o Google não trata o `client_secret` como realmente secreto, porque ele pode ser extraído do aplicativo pronto. Se o arquivo for parar no GitHub, crie outro cliente e apague o antigo.
 
 ### No GitHub Actions (Mac)
 
-No repositório, abra **Settings > Secrets and variables > Actions** e crie o segredo `GOOGLE_JSON` com **todo o conteúdo** do arquivo. Depois, gere o aplicativo de novo.
+**Para uso próprio, isto não é necessário:** escolha o arquivo nos Ajustes do aplicativo no Mac.
 
-O Google considera que o `client_secret` de aplicativos para computador não é realmente secreto, pois pode ser extraído do aplicativo pronto. Em um repositório público, outras pessoas podem conseguir baixar o aplicativo gerado pelo Actions.
+Para incluir o arquivo no aplicativo, abra **Settings > Secrets and variables > Actions** no repositório e crie o segredo `GOOGLE_JSON` com todo o conteúdo do arquivo. Em um repositório público, outras pessoas podem conseguir baixar o aplicativo gerado.
 
 ## 3. Limites do modo de teste
 
-- Só os usuários de teste cadastrados conseguem entrar. O limite costuma ser de **100 pessoas**.
-- O acesso costuma expirar em **7 dias**. Quando isso acontece, as alterações ficam salvas e são enviadas depois que o usuário entra de novo.
-- O Google pode avisar que o aplicativo não foi verificado. Os usuários de teste só devem continuar se reconhecerem o nome e o e-mail de contato.
+Estes limites valem para o modo **Externo em teste**, e não para o modo Pessoal:
+
+- Só os usuários de teste podem entrar, com limite de **100 pessoas**.
+- O acesso expira em **7 dias**. As alterações ficam salvas e são enviadas depois de um novo login.
+- O Google avisa que o aplicativo não foi verificado. Só continue se reconhecer o nome e o contato.
 
 ## 4. Testar com poucas pessoas
+
+**No modo Pessoal**, teste com sua conta, usando um banco de dados fictício. Pule os testes com a conta B e o que espera 7 dias.
 
 **Use contas e dados fictícios.** Não coloque informações importantes até concluir a lista. Para usar dois computadores e testar o login, as contas precisam estar cadastradas como usuários de teste.
 
@@ -80,9 +113,11 @@ Use o aplicativo **pronto** em dois aparelhos, de preferência um Windows e um M
 - [ ] Exportar em um sistema e importar no outro.
 - [ ] No fim, comparar os dados dos dois aparelhos.
 
-Anote a versão do aplicativo, o sistema, os passos e a mensagem de cada problema. **Não compartilhe** o `google.json`, o conteúdo da pasta `credenciais` nem dados pessoais.
+Anote a versão do aplicativo, o sistema, os passos e a mensagem de cada problema. **Não compartilhe** o arquivo JSON do Google, o conteúdo da pasta `credenciais` nem dados pessoais.
 
 ## 5. Antes de abrir ao público
+
+Esta parte não vale para o uso só com a sua conta.
 
 1. Resolva todos os problemas encontrados na lista.
 2. Confira no Google as regras atuais para publicar e verificar o aplicativo. Sair do modo de teste também remove a expiração de 7 dias própria desse modo, mas o acesso ainda pode expirar ou ser cancelado por outros motivos.

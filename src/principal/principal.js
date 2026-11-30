@@ -1,10 +1,11 @@
 // Ponto de partida do aplicativo (processo principal do Electron), no Windows e no Mac.
 
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { app, dialog, Menu, net, safeStorage, shell } from 'electron';
 import { Aplicativo } from '../nucleo/aplicativo.js';
+import { lerSeExistir } from '../nucleo/disco.js';
+import { interpretarCliente } from '../nuvem/clienteGoogle.js';
 import { GoogleDrive } from '../nuvem/googleDrive.js';
 import { ENDERECOS, entrarComGoogle } from '../nuvem/loginGoogle.js';
 import { abrirDados } from './abertura.js';
@@ -38,15 +39,13 @@ let aplicativo;
 let janela = null;
 let temporizador;
 
-function lerClienteDoGoogle() {
-  if (teste.google) return { client_id: 'cliente-de-teste', client_secret: 'segredo-de-teste' };
+/** Opcional: normalmente, o usuário escolhe o arquivo do Google nos Ajustes. */
+function lerClienteEmbutido() {
   try {
-    // O arquivo baixado do Google Cloud para "App para computador" tem este formato.
     const arquivo = path.join(app.getAppPath(), 'configuracao', 'google.json');
-    const { client_id: id, client_secret: segredo } = JSON.parse(fs.readFileSync(arquivo, 'utf8')).installed;
-    return id && segredo && !id.startsWith('COLE_AQUI') ? { client_id: id, client_secret: segredo } : null;
+    return interpretarCliente(lerSeExistir(arquivo));
   } catch {
-    return null; // sem esse arquivo, o aplicativo funciona normalmente, mas sem login
+    return null;
   }
 }
 
@@ -58,7 +57,6 @@ const cofre = {
 };
 
 function criarAplicativo() {
-  const cliente = lerClienteDoGoogle();
   const enderecos = teste.google ? {
     login: `${teste.google}/login`,
     token: `${teste.google}/token`,
@@ -76,8 +74,9 @@ function criarAplicativo() {
     pastaDeBackups,
     aparelho: `${process.platform === 'darwin' ? 'Mac' : 'Windows'} (${os.hostname()})`.slice(0, 80),
     cofre,
-    entrar: cliente && (({ sinal }) => entrarComGoogle({ cliente, abrirNavegador, buscar, enderecos, sinal })),
-    criarNuvem: ({ credenciais, sinal }) => new GoogleDrive({ credenciais, cliente, buscar, enderecos, sinal }),
+    clienteEmbutido: teste.google ? null : lerClienteEmbutido(),
+    entrar: ({ cliente, sinal }) => entrarComGoogle({ cliente, abrirNavegador, buscar, enderecos, sinal }),
+    criarNuvem: ({ cliente, credenciais, sinal }) => new GoogleDrive({ cliente, credenciais, buscar, enderecos, sinal }),
     aoMudar: () => janela?.webContents.send('mudou'),
   });
 }

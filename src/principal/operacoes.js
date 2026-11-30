@@ -3,10 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, ipcMain, shell } from 'electron';
+import { lerSeExistir } from '../nucleo/disco.js';
 import { exportarBanco, lerBanco } from '../nucleo/importacao.js';
 import { ErroDoApp, resumir } from '../nucleo/modelo.js';
 import { ORIGEM } from './janela.js';
 
+const MAXIMO_DO_ARQUIVO_DO_GOOGLE = 100 * 1024;
 const FILTROS = [{ name: 'Dados do Organiza Estudos', extensions: ['json'] }];
 
 export function registrarOperacoes({ aplicativo, obterJanela, sincronizarDepois }) {
@@ -100,6 +102,22 @@ export function registrarOperacoes({ aplicativo, obterJanela, sincronizarDepois 
 
     // ---------- Conta e sincronização ----------
 
+    /** Devolve false se o usuário desistir de escolher o arquivo. */
+    async configurarLogin() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(obterJanela(), {
+        title: 'Escolher o arquivo baixado do Google',
+        defaultPath: app.getPath('downloads'),
+        filters: [{ name: 'Arquivo JSON do Google', extensions: ['json'] }],
+        properties: ['openFile'],
+      });
+      if (canceled || !filePaths.length) return false;
+      if (fs.statSync(filePaths[0]).size > MAXIMO_DO_ARQUIVO_DO_GOOGLE) {
+        throw new ErroDoApp('arquivo-do-google', 'Este arquivo é grande demais para ser o arquivo do Google.');
+      }
+      aplicativo.configurarLogin(lerSeExistir(filePaths[0]));
+      sincronizarDepois(0);
+      return true;
+    },
     async conectar() {
       const resposta = await aplicativo.conectar();
       obterJanela()?.focus();
