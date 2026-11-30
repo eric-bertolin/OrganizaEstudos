@@ -1,0 +1,13 @@
+# Versão de TESTE para Mac (Apple Silicon e Intel), com assinatura local "ad hoc".
+# O macOS bloqueia a primeira abertura quando ela é baixada da internet.
+extends: ./electron-builder.yml
+mac:
+  category: public.app-category.education
+  icon: macos/icone.png
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [universal]
+dmg:
+  artifactName: OrganizaEstudos-${version}-mac-teste.${ext}

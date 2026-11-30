@@ -1,0 +1,47 @@
+# Testa o projeto e gera a versão de teste para Mac em um computador do GitHub.
+name: Aplicativo para Mac
+
+on:
+  push:
+    branches: [suporte-macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gerar:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # Opcional: sem este segredo, o aplicativo é gerado sem o login com Google.
+      - name: Configurar o login com Google
+        env:
+          GOOGLE_JSON: ${{ secrets.GOOGLE_JSON }}
+        run: |
+          if [ -n "$GOOGLE_JSON" ]; then
+            printf '%s' "$GOOGLE_JSON" > configuracao/google.json
+          fi
+
+      - run: npx electron-builder --mac --config macos/electron-builder.yml --publish never
+      - name: Conferir a assinatura local e os processadores
+        run: |
+          app="distribuicao/mac-universal/Organiza Estudos.app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/Organiza Estudos"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: organiza-estudos-mac-teste
+          path: distribuicao/*.dmg
+          if-no-files-found: error
+          retention-days: 14

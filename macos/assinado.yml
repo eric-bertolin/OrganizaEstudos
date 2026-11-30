@@ -1,0 +1,14 @@
+# Versão para DISTRIBUIR: assinada e notarizada. Exige o Apple Developer Program
+# e precisa ser gerada em um Mac. Veja macos/TUTORIAL.md.
+extends: ./electron-builder.yml
+forceCodeSigning: true
+mac:
+  category: public.app-category.education
+  icon: macos/icone.png
+  hardenedRuntime: true
+  notarize: true
+  target:
+    - target: dmg
+      arch: [universal]
+dmg:
+  artifactName: OrganizaEstudos-${version}-mac.${ext}
